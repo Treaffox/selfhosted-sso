@@ -445,6 +445,13 @@ location @sso_login {
               for accounts that still have to change a temporary password or set up a second factor, <InlineCode>403</InlineCode>. If <InlineCode>app_id</InlineCode> (or the header <InlineCode>X-App-Token</InlineCode>) is missing, the endpoint answers with <InlineCode>400</InlineCode> instead of letting just any signed-in user through –
               so a proxy configuration without an app identifier stands out immediately.
             </p>
+              <p>
+                The SSO session is extended by activity: every call to{" "}
+                <InlineCode>/api/auth/verify</InlineCode> and every use of the SSO keeps it alive.
+                The configured session duration is the time without activity; after a fixed limit
+                since signing in (30 days by default) a new sign-in is required. Signing a device out
+                ends its session at once.
+              </p>
             <p>
               The headers <InlineCode>X-Real-IP</InlineCode> and <InlineCode>X-Forwarded-For</InlineCode> must contain <InlineCode>$remote_addr</InlineCode> in the subrequest (not <InlineCode>$proxy_add_x_forwarded_for</InlineCode>): the SSO uses the IP for the audit log and request limits
               and only trusts the proxy, never a value set by the client. <InlineCode>X-Original-Host</InlineCode>, <InlineCode>X-Original-URI</InlineCode> and <InlineCode>X-Original-Method</InlineCode> are optional; they appear in the audit log and distinguish several instances that use the same application
@@ -513,7 +520,7 @@ location @sso_login {
                 ["/api/auth/users", "429", "Too many requests from this IP address."],
                 ["/api/auth/verify", "400", "Neither app_id nor X-App-Token given."],
                 ["/api/auth/verify", "401", "No or expired SSO session."],
-                ["/api/auth/verify", "403", "DENY permission, application disabled/unknown, or password change required."],
+                ["/api/auth/verify", "403", "DENY permission, application disabled/unknown, password change or second factor required."],
               ]}
             />
           </Section>

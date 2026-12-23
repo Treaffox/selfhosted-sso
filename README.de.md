@@ -8,7 +8,7 @@ Selbst gehosteter Single-Sign-On-Server mit Passkeys, MFA und OpenID Connect. Er
 
 ## Was drin ist
 
-- **Anmeldung:** Benutzername → Passkey **oder** Passwort → MFA (Authenticator-App, E-Mail-Code, Wiederherstellungscodes). MFA ist standardmäßig verpflichtend und lässt sich im Admin-Bereich auf „optional“ stellen.
+- **Anmeldung:** Benutzername → Passkey **oder** Passwort → MFA (Authenticator-App, E-Mail-Code, Wiederherstellungscodes), oder direkt per Passkey ohne Benutzernamen. MFA ist standardmäßig verpflichtend und lässt sich im Admin-Bereich auf „optional“ stellen.
 - **Anmeldung auf einem anderen Gerät und als Gast:** Statt ein Passwort einzutippen, zeigt ein Gerät einen QR-Code und einen 6-stelligen Code, und der Besitzer gibt auf einem bereits angemeldeten Gerät frei. Ein Gast bekommt zeitlich begrenzten Zugriff (1, 8 oder 24 Stunden) auf genau eine App, ohne Sitzung im SSO. Beides ist standardmäßig an; jeder Nutzer kann es in den Einstellungen ausschalten. Mit einem MaxMind-Konto (**System → GeoIP**) zeigt die Freigabe zusätzlich einen ungefähren Standort.
 - **Für deine Apps:** OpenID Connect (Authorization Code + PKCE, Discovery, JWKS, Userinfo), ein einfacher App-Token-Flow und nginx-`auth_request` für Apps ohne eigenen Login-Code.
 - **Verwaltung im Browser:** Nutzer, Apps und Berechtigungen, Audit-Log mit Filtern, Sitzungen und vertraute Geräte.
@@ -118,7 +118,8 @@ docker compose up -d sso
 | `SSO_PORT` | nein | Lokaler Port, Standard `8122` |
 | `COOKIE_DOMAIN` | nein | z. B. `.example.com`, damit Subdomain-Apps hinter `auth_request` die Sitzung teilen |
 | `WEBAUTHN_RP_ID` | nein | Passkey-Domain, falls sie von `APP_URL` abweichen soll (übergeordnete Domain) |
-| `SESSION_MAX_AGE_HOURS`, `TRUSTED_DEVICE_MAX_AGE_DAYS` | nein | Standard 24 Stunden / 30 Tage |
+| `SESSION_MAX_AGE_HOURS`, `TRUSTED_DEVICE_MAX_AGE_DAYS` | nein | Standard 24 Stunden / 30 Tage. Die Sitzungsdauer zählt ab der letzten Aktivität |
+| `SESSION_ABSOLUTE_MAX_DAYS` | nein | Harte Obergrenze einer Sitzung ab der Anmeldung, auch bei Aktivität. Standard 30 Tage |
 | `RATE_LIMIT_*` | nein | Siehe `.env.example` |
 | `TENANT_KEY_ID` | nein | Schlüssel-Kennung für die Datenverschlüsselung, Standard `default` |
 

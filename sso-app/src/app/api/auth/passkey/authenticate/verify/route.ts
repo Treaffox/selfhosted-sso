@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import {
   getLoginSession,
+  updateLoginSession,
   verifyPasskeyAuthentication,
   recordFailedAttempt,
   logLogin,
@@ -51,6 +52,16 @@ export async function POST(request: NextRequest) {
     });
     if (claimed.count !== 1) {
       return NextResponse.json({ error: "Ungültige Sitzung" }, { status: 400 });
+    }
+
+    // Sign-in without a username: the discoverable passkey names the account. Only for sessions started
+    // that way – a session of an unknown typed username must keep failing, or it would reveal that the
+    // username doesn't exist.
+    if (!loginSession.userId && loginSession.step === "PASSKEY_DISCOVER") {
+      const owner = await db.passkey.findUnique({ where: { credentialId: credential.id }, select: { userId: true } });
+      if (!owner) return NextResponse.json({ error: PASSKEY_FAILED }, { status: 401 });
+      await updateLoginSession(loginSession.token, { userId: owner.userId });
+      loginSession.userId = owner.userId;
     }
 
     // Session of an unknown username: fail exactly like a wrong passkey

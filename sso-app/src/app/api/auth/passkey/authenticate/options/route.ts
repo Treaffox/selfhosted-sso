@@ -33,7 +33,8 @@ export async function POST(request: NextRequest) {
 
     // Store challenge in login session (single use, see verify)
     await updateLoginSession(loginSession.token, {
-      step: "PASSKEY",
+      // A username-less session stays marked, so verify takes the account from the passkey
+      step: loginSession.step === "PASSKEY_DISCOVER" ? "PASSKEY_DISCOVER" : "PASSKEY",
       challenge: options.challenge,
     });
 

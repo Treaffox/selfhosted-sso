@@ -370,7 +370,7 @@ export async function generatePasskeyRegistrationOptions(userId: string, usernam
       transports: p.transports ? JSON.parse(p.transports) : undefined,
     })),
     authenticatorSelection: {
-      residentKey: "preferred",
+      residentKey: "required", // discoverable, so sign-in works without a username
       userVerification: "preferred",
     },
   });

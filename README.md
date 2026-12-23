@@ -8,7 +8,7 @@ Self-hosted single sign-on server with passkeys, MFA and OpenID Connect. It runs
 
 ## What's included
 
-- **Sign-in:** username → passkey **or** password → MFA (authenticator app, email code, recovery codes). MFA is mandatory by default and can be switched to "optional" in the admin area.
+- **Sign-in:** username → passkey **or** password → MFA (authenticator app, email code, recovery codes), or directly with a passkey without a username. MFA is mandatory by default and can be switched to "optional" in the admin area.
 - **Sign-in on another device and as a guest:** instead of typing a password, a device shows a QR code and a 6-digit code and the owner approves it on a device that is already signed in. A guest gets time-limited access (1, 8 or 24 hours) to exactly one app, without a session on the SSO. Both are on by default; every user can switch them off in the settings. With a MaxMind account (**System → GeoIP**) the approval also shows an approximate location.
 - **For your apps:** OpenID Connect (authorization code + PKCE, discovery, JWKS, userinfo), a simple app token flow and nginx `auth_request` for apps without login code of their own.
 - **Management in the browser:** users, apps and permissions, an audit log with filters, sessions and trusted devices.
@@ -118,7 +118,8 @@ docker compose up -d sso
 | `SSO_PORT` | no | Local port, default `8122` |
 | `COOKIE_DOMAIN` | no | e.g. `.example.com`, so subdomain apps behind `auth_request` share the session |
 | `WEBAUTHN_RP_ID` | no | Passkey domain if it should differ from `APP_URL` (a parent domain) |
-| `SESSION_MAX_AGE_HOURS`, `TRUSTED_DEVICE_MAX_AGE_DAYS` | no | Default 24 hours / 30 days |
+| `SESSION_MAX_AGE_HOURS`, `TRUSTED_DEVICE_MAX_AGE_DAYS` | no | Default 24 hours / 30 days. The session time counts from the last activity |
+| `SESSION_ABSOLUTE_MAX_DAYS` | no | Hard limit for a session after sign-in, even with activity. Default 30 days |
 | `RATE_LIMIT_*` | no | See `.env.example` |
 | `TENANT_KEY_ID` | no | Key identifier for data encryption, default `default` |
 

@@ -609,6 +609,13 @@ location @sso_login {
                   durchzulassen – eine Proxy-Konfiguration ohne App-Kennung fällt also sofort auf.
                 </p>
                 <p>
+                  Die SSO-Session verlängert sich bei Aktivität: Jeder Aufruf von{" "}
+                  <InlineCode>/api/auth/verify</InlineCode> und jede Nutzung des SSO hält sie am
+                  Leben. Die eingestellte Sitzungsdauer ist die Zeit ohne Aktivität; nach einer
+                  festen Obergrenze ab der Anmeldung (Standard 30 Tage) ist eine neue Anmeldung
+                  nötig. Wird ein Gerät abgemeldet, endet seine Session sofort.
+                </p>
+                <p>
                   Die Header <InlineCode>X-Real-IP</InlineCode> und{" "}
                   <InlineCode>X-Forwarded-For</InlineCode> müssen im Subrequest{" "}
                   <InlineCode>$remote_addr</InlineCode> enthalten (nicht{" "}
@@ -695,7 +702,7 @@ location @sso_login {
                     ["/api/auth/users", "429", "Zu viele Anfragen von dieser IP-Adresse."],
                     ["/api/auth/verify", "400", "Weder app_id noch X-App-Token übergeben."],
                     ["/api/auth/verify", "401", "Keine oder abgelaufene SSO-Session."],
-                    ["/api/auth/verify", "403", "Berechtigung DENY, Anwendung deaktiviert/unbekannt oder Passwortänderung erforderlich."],
+                    ["/api/auth/verify", "403", "Berechtigung DENY, Anwendung deaktiviert/unbekannt, Passwortänderung oder zweiter Faktor erforderlich."],
                   ]}
                 />
               </Section>

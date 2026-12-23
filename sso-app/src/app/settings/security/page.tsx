@@ -399,7 +399,7 @@ export default function SecurityPage() {
       <Card>
         <CardTitle>{t("Sitzungsdauer")}</CardTitle>
         <CardDescription>
-          {t("Wie lange du nach der Anmeldung angemeldet bleibst, bevor du dich erneut anmelden musst")}
+          {t("Wie lange du ohne Aktivität angemeldet bleibst. Solange du das SSO oder eine angebundene App nutzt, verlängert sich die Sitzung automatisch (bis zu einer festen Obergrenze ab der Anmeldung)")}
         </CardDescription>
         <div className="mt-4 flex flex-col sm:flex-row gap-2">
           <select

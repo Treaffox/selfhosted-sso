@@ -10,6 +10,12 @@ function getSessionMaxAge(hours?: number | null): number {
   return h * 60 * 60 * 1000;
 }
 
+/** Hard limit since sign-in: activity keeps a session alive (sliding), but never beyond this. */
+function getSessionAbsoluteMaxAge(): number {
+  const days = parseInt(process.env.SESSION_ABSOLUTE_MAX_DAYS ?? "30", 10);
+  return days * 24 * 60 * 60 * 1000;
+}
+
 function getTrustedDeviceMaxAge(): number {
   const days = parseInt(process.env.TRUSTED_DEVICE_MAX_AGE_DAYS ?? "30", 10);
   return days * 24 * 60 * 60 * 1000;
@@ -41,15 +47,18 @@ export async function createSession(
   sessionDurationHours?: number | null
 ) {
   const token = generateToken(32);
-  const maxAgeMs = await cappedMaxAge(userId, getSessionMaxAge(sessionDurationHours));
+  // The hard limit also applies to the first expiry, in case the idle time is set longer than it
+  const maxAgeMs = await cappedMaxAge(userId, Math.min(getSessionMaxAge(sessionDurationHours), getSessionAbsoluteMaxAge()));
   const expiresAt = new Date(Date.now() + maxAgeMs);
 
   await db.session.create({
     data: { userId, token: storedToken(token), ipAddress, userAgent: userAgent ?? null, expiresAt },
   });
 
+  // The cookie lives until the hard limit; the DB row (idle expiry, extended on activity) decides validity.
+  // Needed because the extension also happens in /api/auth/verify, whose Set-Cookie never reaches the browser.
   const cookieStore = await cookies();
-  cookieStore.set(sessionCookieName(), token, cookieOptions(maxAgeMs / 1000));
+  cookieStore.set(sessionCookieName(), token, cookieOptions((await cappedMaxAge(userId, getSessionAbsoluteMaxAge())) / 1000));
 
   return token;
 }
@@ -60,14 +69,15 @@ export async function refreshCurrentSessionMaxAge(hours: number) {
   const token = cookieStore.get(sessionCookieName())?.value;
   if (!token) return;
 
-  const current = await db.session.findFirst({ where: { token: { in: tokenLookupKeys(token) } }, select: { userId: true } });
+  const current = await db.session.findFirst({ where: { token: { in: tokenLookupKeys(token) } }, select: { id: true, createdAt: true, user: { select: { expiresAt: true } } } });
   if (!current) return;
-  const maxAgeMs = await cappedMaxAge(current.userId, getSessionMaxAge(hours));
-  const expiresAt = new Date(Date.now() + maxAgeMs);
+  const expiresAt = slidingExpiry(current.createdAt, current.user.expiresAt, getSessionMaxAge(hours));
+  await db.session.update({ where: { id: current.id }, data: { expiresAt } });
+}
 
-  await db.session.updateMany({ where: { token: { in: tokenLookupKeys(token) } }, data: { expiresAt } });
-
-  cookieStore.set(sessionCookieName(), token, cookieOptions(maxAgeMs / 1000));
+/** New idle expiry: now + idle time, but never past the hard limit since sign-in or a guest account's end. */
+export function slidingExpiry(createdAt: Date, accountExpiresAt: Date | null, idleMs: number, now = Date.now()): Date {
+  return new Date(Math.min(now + idleMs, createdAt.getTime() + getSessionAbsoluteMaxAge(), accountExpiresAt?.getTime() ?? Infinity));
 }
 
 /** Look a session up by the raw cookie value, migrating legacy (unhashed) rows to the hashed form. */
@@ -84,9 +94,18 @@ async function loadSession(token: string) {
     return null;
   }
 
+  // Sliding expiry: activity (SSO pages, every nginx auth_request) extends the session. Only written once less
+  // than half of the idle time is left, so it's one write per half period, not one per request.
+  const idleMs = getSessionMaxAge(session.user.sessionDurationHours);
+  const data: { token?: string; expiresAt?: Date } = {};
+  if (session.expiresAt.getTime() - Date.now() < idleMs / 2) {
+    const next = slidingExpiry(session.createdAt, session.user.expiresAt, idleMs);
+    if (next > session.expiresAt) data.expiresAt = session.expiresAt = next;
+  }
   const hashed = storedToken(token);
-  if (session.token !== hashed) {
-    await db.session.update({ where: { id: session.id }, data: { token: hashed } }).catch(() => {});
+  if (session.token !== hashed) data.token = hashed;
+  if (Object.keys(data).length) {
+    await db.session.update({ where: { id: session.id }, data }).catch(() => {});
   }
   return session;
 }

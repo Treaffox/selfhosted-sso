@@ -51,6 +51,8 @@ export async function POST(request: NextRequest) {
     switch (step) {
       case "username":
         return await handleUsername(body, ip, userAgent);
+      case "passkey":
+        return await handlePasskeyStart(body, ip);
       case "password":
         return await handlePassword(body, ip, userAgent, request);
       case "mfa":
@@ -117,6 +119,20 @@ async function handleUsername(body: Record<string, unknown>, ip: string, userAge
     nextStep: user.passkeys.length > 0 ? "method_select" : "password",
     hasPasskeys: user.passkeys.length > 0,
   });
+}
+
+// ─── Step 1 (alternative): passkey without a username ───
+// The account comes from the discoverable passkey itself (verify route, step PASSKEY_DISCOVER).
+
+async function handlePasskeyStart(body: Record<string, unknown>, ip: string) {
+  const appCtx = await resolveAppContext(body.appId, body.redirectUri);
+  const { token } = await createLoginSession(ip, {
+    appId: appCtx?.appId,
+    redirectUri: appCtx?.redirectUri ?? undefined,
+    state: str(body.state, MAX_STATE_LENGTH),
+  });
+  await updateLoginSession(token, { step: "PASSKEY_DISCOVER" });
+  return NextResponse.json({ loginToken: token });
 }
 
 // ─── Step 2: Password ─────────────────────────────────
